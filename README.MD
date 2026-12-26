@@ -182,6 +182,8 @@ Keeps one or more switches in sync with a schedule or calendar, and restores the
 
 Requires Home Assistant 2024.10 or newer. Pick a schedule or calendar, the switches that should follow it, and how long a manual change is kept (default: 2 hours). The start or end of a schedule block ends a manual override immediately.
 
+**Pausing (optional):** select an input boolean, such as vacation mode, to pause the schedule while it is on. You can have the switches turned off (default) or left as they are. When it is turned off again, the switches return to the schedule immediately.
+
 ---
 
 ## Notifications

@@ -33,6 +33,27 @@ blueprint:
       default: { hours: 2 }
       selector:
         duration:
+    pause_entity:
+      name: Pause while on
+      description: >
+        Optional. A toggle helper, such as vacation mode, that pauses the
+        schedule while it is on. The schedule resumes when it is turned off.
+      default: []
+      selector:
+        entity:
+          filter:
+            - domain: input_boolean
+    pause_behavior:
+      name: While paused
+      description: >
+        Turn the switches off and keep them off, or leave them as they are.
+        Only used when a toggle is selected above.
+      default: "turn_off"
+      selector:
+        select:
+          options:
+            - { label: Turn switches off, value: "turn_off" }
+            - { label: Leave switches as they are, value: "leave" }
 
 mode: queued
 max: 20
@@ -40,11 +61,24 @@ max: 20
 variables:
   schedule_entity: !input schedule_entity
   switches: !input switches
+  pause_entity: !input pause_entity
+  pause_behavior: !input pause_behavior
+  # The state the switches should have; anything but on or off means do nothing
+  target_state: >
+    {% if pause_entity != [] and is_state(pause_entity, 'on') %}
+      {{ 'off' if pause_behavior == 'turn_off' else 'leave' }}
+    {% else %}
+      {{ states(schedule_entity) }}
+    {% endif %}
 
 triggers:
   # A schedule block starts or ends
   - trigger: state
     entity_id: !input schedule_entity
+    to: ["on", "off"]
+  # The schedule is paused or resumed
+  - trigger: state
+    entity_id: !input pause_entity
     to: ["on", "off"]
   # Home Assistant has started
   - trigger: homeassistant
@@ -63,11 +97,10 @@ triggers:
     for: !input override_duration
 
 conditions:
-  - condition: state
-    entity_id: !input schedule_entity
-    state: ["on", "off"]
+  - condition: template
+    value_template: "{{ target_state in ['on', 'off'] }}"
 
 actions:
-  - action: "switch.turn_{{ states(schedule_entity) }}"
+  - action: "switch.turn_{{ target_state }}"
     target:
       entity_id: "{{ [trigger.entity_id] if trigger.id == 'single_switch' else switches }}"
