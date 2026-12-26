@@ -3,6 +3,7 @@ blueprint:
   description: Displays energy data from the HomeWizard P1 meter on the Awtrix display.
   domain: automation
   author: zthijs
+  source_url: https://github.com/zthijs/blueprints/blob/main/awtrix/homewizard.yaml
   input:
     awtrix_3:
       name: Awtrix Display

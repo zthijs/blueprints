@@ -11,6 +11,7 @@ blueprint:
     only the hours from today's window are used.
   domain: automation
   author: zthijs
+  source_url: https://github.com/zthijs/blueprints/blob/main/entso-e/cheapest.yaml
   input:
     socket_entity:
       name: Socket / Switch

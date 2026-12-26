@@ -3,6 +3,7 @@ blueprint:
   description: Adjusts light brightness based on presence detection and a 4-point daily schedule.
   domain: automation
   author: zthijs
+  source_url: https://github.com/zthijs/blueprints/blob/main/presence/adaptive.yaml
 
   input:
     presence_entity:

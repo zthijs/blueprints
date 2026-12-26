@@ -1,0 +1,265 @@
+blueprint:
+  name: Hue Wall Switch Module (Zigbee2MQTT)
+  description: 'Action slots for the Philips Hue Wall Switch Module via Zigbee2MQTT
+    event entities. Pick the module, then the same device mode as set in Zigbee2MQTT;
+    the form then only shows the slots for that mode.
+
+
+    **Rocker modes:** *Flip* runs on every flip (up and down send the same event).
+
+    **Push-button modes:** *Short press*, *Long press* (once, at the start of a hold)
+    and *Released after long press*.
+
+
+    At runtime the automation checks the module''s Device mode select. If it no longer
+    matches the mode picked here, the run stops with an error in the trace, so update
+    the automation after changing the mode in Zigbee2MQTT.
+
+
+    Requires Zigbee2MQTT experimental event entities (`homeassistant: experimental_event_entities:
+    true`).'
+  domain: automation
+  author: zthijs
+  source_url: https://github.com/zthijs/blueprints/blob/main/switches/hue_wall_switch.yaml
+  homeassistant:
+    min_version: 2026.8.0
+  input:
+    switch_section:
+      name: Wall switch module
+      icon: mdi:light-switch
+      input:
+        switch_device:
+          name: Wall switch module
+          description: The Hue Wall Switch Module in Zigbee2MQTT. Its Action event
+            entity is used automatically.
+          selector:
+            device:
+              filter:
+              - integration: mqtt
+                manufacturer: Philips
+                model: Hue wall switch module
+        switch_mode:
+          name: Device mode
+          description: Must match the module's Device mode in Zigbee2MQTT.
+          selector:
+            select:
+              mode: dropdown
+              options:
+              - label: Single rocker
+                value: single_rocker
+              - label: Dual rocker
+                value: dual_rocker
+              - label: Single push button
+                value: single_push_button
+              - label: Dual push button
+                value: dual_push_button
+    left_section:
+      name: Left (or single) switch
+      icon: mdi:alpha-l-box-outline
+      visible:
+        field: switch_mode
+        operator: exists
+      input:
+        left_flip:
+          name: Flip
+          default: []
+          visible:
+            field: switch_mode
+            operator: in
+            value:
+            - single_rocker
+            - dual_rocker
+          selector:
+            action: {}
+        left_short:
+          name: Short press
+          default: []
+          visible:
+            field: switch_mode
+            operator: in
+            value:
+            - single_push_button
+            - dual_push_button
+          selector:
+            action: {}
+        left_long:
+          name: Long press
+          description: Runs once when the button starts being held.
+          default: []
+          visible:
+            field: switch_mode
+            operator: in
+            value:
+            - single_push_button
+            - dual_push_button
+          selector:
+            action: {}
+        left_long_release:
+          name: Released after long press
+          default: []
+          visible:
+            field: switch_mode
+            operator: in
+            value:
+            - single_push_button
+            - dual_push_button
+          selector:
+            action: {}
+    right_section:
+      name: Right switch
+      icon: mdi:alpha-r-box-outline
+      visible:
+        field: switch_mode
+        operator: in
+        value:
+        - dual_rocker
+        - dual_push_button
+      input:
+        right_flip:
+          name: Flip
+          default: []
+          visible:
+            field: switch_mode
+            value: dual_rocker
+          selector:
+            action: {}
+        right_short:
+          name: Short press
+          default: []
+          visible:
+            field: switch_mode
+            value: dual_push_button
+          selector:
+            action: {}
+        right_long:
+          name: Long press
+          description: Runs once when the button starts being held.
+          default: []
+          visible:
+            field: switch_mode
+            value: dual_push_button
+          selector:
+            action: {}
+        right_long_release:
+          name: Released after long press
+          default: []
+          visible:
+            field: switch_mode
+            value: dual_push_button
+          selector:
+            action: {}
+mode: queued
+max: 10
+max_exceeded: silent
+triggers:
+- trigger: event.received
+  target:
+    device_id: !input switch_device
+  options:
+    event_type:
+    - press
+  id: press
+- trigger: event.received
+  target:
+    device_id: !input switch_device
+  options:
+    event_type:
+    - press_release
+  id: press_release
+- trigger: event.received
+  target:
+    device_id: !input switch_device
+  options:
+    event_type:
+    - hold
+  id: hold
+- trigger: event.received
+  target:
+    device_id: !input switch_device
+  options:
+    event_type:
+    - hold_release
+  id: hold_release
+variables:
+  switch_device: !input switch_device
+  configured_mode: !input switch_mode
+  detected_mode: "{% set ns = namespace(mode='unknown') %} {% for e in device_entities(switch_device)\n
+    \  if e.startswith('select.') and 'dual_rocker' in (state_attr(e, 'options') or
+    []) %}\n  {% set ns.mode = states(e) %}\n{% endfor %} {{ ns.mode }}"
+  is_rocker: '{{ configured_mode in [''single_rocker'', ''dual_rocker''] }}'
+  is_push: '{{ configured_mode in [''single_push_button'', ''dual_push_button''] }}'
+  slot: "{{ 'left' if configured_mode in ['single_rocker', 'single_push_button']\n
+    \  else (trigger.to_state.attributes.button | default('')) }}"
+  first_hold: '{{ (trigger.from_state.attributes.event_type | default('''')) != ''hold''
+    }}'
+conditions:
+- alias: Ignore restores after the entity was unavailable
+  condition: template
+  value_template: '{{ trigger.from_state.state not in [''unavailable'', ''unknown'']
+    }}'
+actions:
+- alias: Stop when the module's mode no longer matches this automation
+  if:
+  - condition: template
+    value_template: "{{ detected_mode in ['single_rocker', 'dual_rocker', 'single_push_button',
+      'dual_push_button']\n   and detected_mode != configured_mode }}"
+  then:
+  - stop: Device mode in Zigbee2MQTT differs from the mode set in this automation
+    error: true
+- choose:
+  - alias: Left flip
+    conditions:
+    - condition: trigger
+      id: press
+    - condition: template
+      value_template: '{{ is_rocker and slot == ''left'' }}'
+    sequence: !input left_flip
+  - alias: Right flip
+    conditions:
+    - condition: trigger
+      id: press
+    - condition: template
+      value_template: '{{ is_rocker and slot == ''right'' }}'
+    sequence: !input right_flip
+  - alias: Left short press
+    conditions:
+    - condition: trigger
+      id: press_release
+    - condition: template
+      value_template: '{{ is_push and slot == ''left'' }}'
+    sequence: !input left_short
+  - alias: Right short press
+    conditions:
+    - condition: trigger
+      id: press_release
+    - condition: template
+      value_template: '{{ is_push and slot == ''right'' }}'
+    sequence: !input right_short
+  - alias: Left long press
+    conditions:
+    - condition: trigger
+      id: hold
+    - condition: template
+      value_template: '{{ is_push and slot == ''left'' and first_hold }}'
+    sequence: !input left_long
+  - alias: Right long press
+    conditions:
+    - condition: trigger
+      id: hold
+    - condition: template
+      value_template: '{{ is_push and slot == ''right'' and first_hold }}'
+    sequence: !input right_long
+  - alias: Left released after long press
+    conditions:
+    - condition: trigger
+      id: hold_release
+    - condition: template
+      value_template: '{{ is_push and slot == ''left'' }}'
+    sequence: !input left_long_release
+  - alias: Right released after long press
+    conditions:
+    - condition: trigger
+      id: hold_release
+    - condition: template
+      value_template: '{{ is_push and slot == ''right'' }}'
+    sequence: !input right_long_release

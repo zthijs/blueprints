@@ -128,6 +128,22 @@ Set a time window (same-day or overnight), choose how many hours to run, and the
 
 ---
 
+## Switches
+
+---
+
+### Hue Wall Switch Module
+
+Runs your own actions from a Philips Hue Wall Switch Module connected through Zigbee2MQTT. Supports all four device modes: single/dual rocker and single/dual push button.
+
+[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fzthijs%2Fblueprints%2Frefs%2Fheads%2Fmain%2Fswitches%2Fhue_wall_switch.yaml)
+
+**File:** `switches/hue_wall_switch.yaml`
+
+Requires Home Assistant 2026.8 or newer and Zigbee2MQTT's experimental event entities (`homeassistant: experimental_event_entities: true`). Pick the module and the device mode set in Zigbee2MQTT, then assign actions per switch: flip for rocker modes, or short press, long press, and release after long press for push-button modes. Update the automation if you change the mode in Zigbee2MQTT later.
+
+---
+
 ## Notifications
 
 ---
