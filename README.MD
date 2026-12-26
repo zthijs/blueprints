@@ -144,6 +144,18 @@ Requires Home Assistant 2026.8 or newer and Zigbee2MQTT's experimental event ent
 
 ---
 
+### Schedule-Synced Switches
+
+Keeps one or more switches in sync with a schedule or calendar, and restores the scheduled state after a manual override, a Home Assistant restart, or when a switch comes back online.
+
+[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fzthijs%2Fblueprints%2Frefs%2Fheads%2Fmain%2Fswitches%2Fschedule_sync.yaml)
+
+**File:** `switches/schedule_sync.yaml`
+
+Requires Home Assistant 2024.10 or newer. Pick a schedule or calendar, the switches that should follow it, and how long a manual change is kept (default: 2 hours). The start or end of a schedule block ends a manual override immediately.
+
+---
+
 ## Notifications
 
 ---

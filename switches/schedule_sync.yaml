@@ -1,0 +1,73 @@
+blueprint:
+  name: Schedule-Synced Switches
+  description: >
+    Keeps switches in sync with a schedule or calendar. Restores the scheduled
+    state after a manual override, a Home Assistant restart, or when a switch
+    comes back online.
+  domain: automation
+  author: zthijs
+  source_url: https://github.com/zthijs/blueprints/blob/main/switches/schedule_sync.yaml
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    schedule_entity:
+      name: Schedule or calendar
+      description: Switches are on while this entity is on, and off otherwise.
+      selector:
+        entity:
+          filter:
+            - domain: [schedule, calendar]
+    switches:
+      name: Switches
+      description: One or more switches that follow the schedule.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: switch
+    override_duration:
+      name: Manual override duration
+      description: >
+        How long a manual change is kept before returning to the schedule.
+        The start or end of a schedule block ends the override immediately.
+      default: { hours: 2 }
+      selector:
+        duration:
+
+mode: queued
+max: 20
+
+variables:
+  schedule_entity: !input schedule_entity
+  switches: !input switches
+
+triggers:
+  # A schedule block starts or ends
+  - trigger: state
+    entity_id: !input schedule_entity
+    to: ["on", "off"]
+  # Home Assistant has started
+  - trigger: homeassistant
+    event: start
+  # A switch comes back online
+  - trigger: state
+    id: single_switch
+    entity_id: !input switches
+    from: ["unavailable", "unknown"]
+    to: ["on", "off"]
+  # The manual override period has passed
+  - trigger: state
+    id: single_switch
+    entity_id: !input switches
+    to: ["on", "off"]
+    for: !input override_duration
+
+conditions:
+  - condition: state
+    entity_id: !input schedule_entity
+    state: ["on", "off"]
+
+actions:
+  - action: "switch.turn_{{ states(schedule_entity) }}"
+    target:
+      entity_id: "{{ [trigger.entity_id] if trigger.id == 'single_switch' else switches }}"
