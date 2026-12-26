@@ -98,15 +98,43 @@ Install the following icons on your AWTRIX device via the icon manager before us
 
 ---
 
-### Adaptive Presence Light
+### Motion Light with Evening Dimming
 
-Adjusts light brightness based on a presence sensor and a 4-point daily schedule. Brightness smoothly transitions from normal to dim and back across the day.
+Turns lights on with motion and off again when nobody is there. The lights dim slowly in the evening and brighten again in the morning, and can optionally be taken over by hand.
 
 [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fzthijs%2Fblueprints%2Frefs%2Fheads%2Fmain%2Fpresence%2Fadaptive.yaml)
 
 **File:** `presence/adaptive.yaml`
 
-Configure a presence or occupancy sensor, a light target, normal and dim brightness levels, four time points that define the dim curve, and a wait time before the light turns off after presence clears.
+Requires Home Assistant 2026.8 or newer. Pick a motion, occupancy or presence sensor, the lights, how long to wait before turning them off (default: 5 minutes), an evening dimming sensor, and the day and evening brightness (default: 100% and 40%).
+
+**Evening dimming sensor:** a sensor that goes from `0` (day brightness) to `100` (evening brightness). All rooms can share one sensor and still use their own brightness levels. This example for `configuration.yaml` dims between 20:00 and 23:00 and brightens between 06:00 and 08:00:
+
+```yaml
+template:
+  - sensor:
+      - name: Evening dimming
+        unique_id: evening_dimming
+        unit_of_measurement: "%"
+        state: >
+          {% set hour = now().hour + now().minute / 60 %}
+          {% if hour >= 23 or hour < 6 %}
+            100
+          {% elif hour >= 20 %}
+            {{ ((hour - 20) / 3 * 100) | round(0) | int }}
+          {% elif hour < 8 %}
+            {{ ((8 - hour) / 2 * 100) | round(0) | int }}
+          {% else %}
+            0
+          {% endif %}
+```
+
+**Manual control (optional):** create an input boolean for each room and select it as the manual mode helper. Using the wall switch, or changing the lights from Home Assistant, then pauses motion and dimming. The lights turn off and automatic mode returns once the room has been empty for a while (default: 15 minutes). Restarting Home Assistant also ends manual mode.
+
+- **Wall switch:** select the switch's Action event entity. Each `press` event turns the lights off if they are on, or on at day brightness if they are off. For a switch with two buttons, you can choose left or right.
+- **Extra lights to watch:** if you control a light group, add its members here so that changing one of them also starts manual mode.
+
+If the motion sensor is bound directly to the lights over Zigbee, remove that binding when using manual control. Otherwise the sensor keeps turning the lights back on.
 
 ---
 
