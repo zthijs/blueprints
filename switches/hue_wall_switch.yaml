@@ -6,6 +6,9 @@ blueprint:
 
 
     **Rocker modes:** *Flip* runs on every flip (up and down send the same event).
+    Pick *Scenes to cycle through* to activate the next scene in the list on every
+    flip. The cycle continues from the scene in the list that was activated last,
+    also when that happened from a dashboard or another automation.
 
     **Push-button modes:** *Short press*, *Long press* (once, at the start of a hold)
     and *Released after long press*.
@@ -22,7 +25,7 @@ blueprint:
   author: zthijs
   source_url: https://github.com/zthijs/blueprints/blob/main/switches/hue_wall_switch.yaml
   homeassistant:
-    min_version: 2026.8.0
+    min_version: 2026.11.0
   input:
     switch_section:
       name: Wall switch module
@@ -60,6 +63,24 @@ blueprint:
         field: switch_mode
         operator: exists
       input:
+        left_scenes:
+          name: Scenes to cycle through
+          description: Every flip activates the next scene in this list and starts
+            again after the last one. Drag to change the order. Leave empty to only
+            run the Flip actions.
+          default: []
+          visible:
+            field: switch_mode
+            operator: in
+            value:
+            - single_rocker
+            - dual_rocker
+          selector:
+            entity:
+              multiple: true
+              reorder: true
+              filter:
+              - domain: scene
         left_flip:
           name: Flip
           default: []
@@ -115,6 +136,21 @@ blueprint:
         - dual_rocker
         - dual_push_button
       input:
+        right_scenes:
+          name: Scenes to cycle through
+          description: Every flip activates the next scene in this list and starts
+            again after the last one. Drag to change the order. Leave empty to only
+            run the Flip actions.
+          default: []
+          visible:
+            field: switch_mode
+            value: dual_rocker
+          selector:
+            entity:
+              multiple: true
+              reorder: true
+              filter:
+              - domain: scene
         right_flip:
           name: Flip
           default: []
@@ -190,6 +226,10 @@ variables:
   is_push: '{{ configured_mode in [''single_push_button'', ''dual_push_button''] }}'
   slot: "{{ 'left' if configured_mode in ['single_rocker', 'single_push_button']\n
     \  else (trigger.to_state.attributes.button | default('')) }}"
+  left_scenes: !input left_scenes
+  right_scenes: !input right_scenes
+  cycle_scenes: "{{ {'left': left_scenes, 'right': right_scenes}.get(slot, []) if
+    is_rocker else [] }}"
   first_hold: '{{ (trigger.from_state.attributes.event_type | default('''')) != ''hold''
     }}'
 conditions:
@@ -206,6 +246,34 @@ actions:
   then:
   - stop: Device mode in Zigbee2MQTT differs from the mode set in this automation
     error: true
+- alias: Rocker flip activates the next scene
+  if:
+  - condition: trigger
+    id: press
+  - condition: template
+    value_template: '{{ cycle_scenes | count > 0 }}'
+  then:
+  - alias: Pick the scene after the one that was activated last
+    variables:
+      next_scene: >-
+        {% set ns = namespace(usable=[], last=-1, last_time=0) %}
+        {% for s in cycle_scenes if states[s] is not none and not is_state(s, 'unavailable') %}
+          {% set ns.usable = ns.usable + [s] %}
+          {% set activated = as_timestamp(states(s), 0) %}
+          {% if activated > ns.last_time %}
+            {% set ns.last = loop.index0 %}
+            {% set ns.last_time = activated %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.usable[(ns.last + 1) % (ns.usable | count)] if ns.usable else '' }}
+  - alias: Activate it, unless no scene in the list is available
+    if:
+    - condition: template
+      value_template: '{{ next_scene != '''' }}'
+    then:
+    - action: scene.turn_on
+      target:
+        entity_id: '{{ next_scene }}'
 - choose:
   - alias: Left flip
     conditions:
@@ -263,3 +331,4 @@ actions:
     - condition: template
       value_template: '{{ is_push and slot == ''right'' }}'
     sequence: !input right_long_release
+    
